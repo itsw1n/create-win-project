@@ -173,7 +173,7 @@
   },
   "package.json": {
     "bytes": 1453,
-    "sha256": "a54274d2d4ec4595e1ff6ba06aa1d51a30fa329a7852fd2571b3fdad4a670a08"
+    "sha256": "123b919d5892ccce21857d5049f4cc4faff584be119785aab6a859da442508d9"
   },
   "playbooks/capabilities/ci/github-actions.md": {
     "bytes": 3331,
