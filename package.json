@@ -1,6 +1,6 @@
 {
   "name": "create-win-project",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "description": "Project scaffolding CLI by Win",
   "main": "index.js",
   "type": "module",
@@ -43,7 +43,7 @@
     "ora": "7.0.1"
   },
   "devDependencies": {
-    "vitest": "5.0.0"
+    "vitest": "5.0.5"
   },
   "overrides": {
     "source-map-js": "1.2.2"
