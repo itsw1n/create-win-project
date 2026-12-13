@@ -20,43 +20,45 @@ export GID := $(shell id -g 2>/dev/null || echo 1000)
 help: ## Show all available commands (grouped)
 	@awk 'BEGIN {FS=":.*##"} /^##@/ {printf "\n\033[1m%s\033[0m\n", substr($$0,5); next} /^[a-zA-Z0-9_.-]+:.*##/ {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
-##@ Core
+##@ Container
 
 .PHONY: build
-build: ## Build Docker image
+build: ## Build the CI-aligned Docker image
 	@docker build -t $(IMAGE) .
+
+.PHONY: rebuild
+rebuild: ## Rebuild the Docker image without layer cache
+	@$(COMPOSE) build --no-cache app
+
+.PHONY: shell
+shell: ## Open a shell inside the container
+	@$(COMPOSE) run --rm --entrypoint sh app
+
+.PHONY: clean
+clean: ## Remove .demo/ and the Docker image
+	@docker rmi $(IMAGE) 2>/dev/null || true
+	@rm -rf .demo
+
+##@ Development
 
 .PHONY: generate
 generate: ## Run the generator in a disposable container (reuses the image)
 	@$(COMPOSE) run --rm app
-
-.PHONY: rebuild
-rebuild: ## Rebuild the generator image without Docker layer cache
-	@$(COMPOSE) build --no-cache app
 
 .PHONY: doctor
 doctor: ## Show available host/container development tools
 	@$(COMPOSE) run --rm app doctor
 
 .PHONY: demo
-demo: ## Run the CLI to .demo/ for testing
+demo: ## Run the CLI against .demo/ for testing
 	@mkdir -p .demo
 	@$(COMPOSE) run --rm -w /app/.demo app
 
+##@ Testing
+
 .PHONY: test
-test: ## Run all tests
+test: ## Run all repository tests
 	@$(COMPOSE) run --rm --entrypoint npm app test
-
-.PHONY: shell
-shell: ## Open shell inside container
-	@$(COMPOSE) run --rm --entrypoint sh app
-
-.PHONY: clean
-clean: ## Remove .demo/ and Docker image
-	@docker rmi $(IMAGE) 2>/dev/null || true
-	@rm -rf .demo
-
-##@ Quality
 
 .PHONY: audit
 audit: ## Audit engine boundaries and stack-owned environment prefixes
