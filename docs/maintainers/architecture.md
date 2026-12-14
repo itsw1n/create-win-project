@@ -1,178 +1,173 @@
 # Architecture
 
-`create-win-project` offers an Architecture Scaffold or a Full Project. Full projects compose a validated specification into two coordinated outputs:
+The generator turns interview answers into either planning folders or a runnable project. A runnable project has two parts:
 
-1. a small executable application that establishes the stack's real conventions;
-2. a documentation layer for humans and, when selected, coding agents.
-
-Architecture Scaffold uses the selected stack's Medium planning anchors and writes `.gitkeep`, `README.md`, `ARCHITECTURE.md`, and profile metadata without runtime code. Frontend and backend adapters contribute the stack-specific paths through `architecture`; shared composition adds selected capability anchors.
+1. A small working application that uses the stack's real conventions.
+2. Documentation for people and, when selected, coding agents.
 
 Executable behavior, tests, and framework configuration are the source of truth. Playbooks explain and extend that behavior; they must not contradict it.
 
-## Generation pipeline
+## Generation flow
 
 ```text
 CLI interview
     ↓
 validated answers
     ↓
-available-stacks + resolve-project + load-library + tested-versions
+catalog, project resolution, library loading, tested versions
     ↓
-resolved stack descriptor
-    ├── runnable framework files (from src/stacks/*/create-files.js)
-    ├── optional CI / Docker / Makefile files (from templates/)
-    ├── project context and documentation
-    └── selected playbooks + RULES.md router
+resolved stack description
+    ├── runnable files from src/stacks/*/create-files.js
+    ├── optional CI, Docker, and Makefile files from templates/
+    ├── project documentation
+    └── selected playbooks and RULES.md router
     ↓
 generated-project contract tests
 ```
 
-### Source ownership (completed)
+Planning folders only uses the same stack selection. It writes Medium folder anchors, `.gitkeep` files, `README.md`, `ARCHITECTURE.md`, and profile metadata without runtime code.
 
-Three explicit source boundaries. No `lib/` directory exists — `src/` is canonical.
+## Where code lives
 
-- `src/cli` owns terminal arguments, questions and navigation, display, warnings, summaries, and system checks. It may call the engine and read stack descriptions. It must not contain stack dependency tables or `if (stack === "nextjs")` branches.
-- `src/engine` owns validated project orchestration, tested-version and library loading, safe writes, dependency installation, and template rendering. It must not import terminal code or concrete stack folders. It contains zero `stack.frontendKey` branches — it is stack-agnostic.
-- `src/stacks` owns stack rules, the explicit available-stack list, and stack-specific generated behavior. Stack modules must not import CLI or engine implementation modules. Each `src/stacks/<frontends|backends>/<id>/` owns its files, dependencies (names only), environment names, Docker and CI contributions.
+There are three source boundaries. `src/` is the only implementation; there is no `lib/` directory.
 
-`tests/architecture-boundaries.test.js` enforces dependency direction, and `tests/architecture/no-lib-legacy.test.js` verifies that the canonical `src/` implementation has no legacy `lib/` imports or wrappers.
+- `src/cli` owns arguments, questions, navigation, display, warnings, summaries, and system checks. It may call the engine and read stack descriptions. It must not contain stack dependency tables or stack-name branches.
+- `src/engine` owns orchestration, tested-version and library loading, safe writes, dependency installation, and template rendering. It must not import terminal code or specific stack folders.
+- `src/stacks` owns stack rules, the explicit stack list, and stack-specific generated files. Stack modules must not import CLI or engine implementation modules.
 
-Root `index.js` remains the stable executable entry point. Generated-project paths such as `playbooks/`, `RULES.md`, and application folders are user-facing and do not change merely because generator source files move.
+`tests/architecture-boundaries.test.js` checks the dependency direction. `tests/architecture/no-lib-legacy.test.js` checks that no legacy `lib/` code returns.
 
-### CLI boundary
+Root `index.js` is only a stable executable entry point. Generated paths such as `playbooks/`, `RULES.md`, and application folders are user-facing and do not change when generator source files move.
 
-Root `index.js` is only the stable executable shim. `src/cli/main.js` coordinates the command, `arguments.js` parses and validates flags, `questions.js` defines the interview, `navigation.js` owns Back behavior, `display.js` owns terminal presentation (`w1nBanner` + `projectLocationNotice`), and `system-check.js` detects runtime support and `collectDiagnostics/printDoctor`. The CLI gathers project identity, frontend, optional backend, styling, one Small/Medium/Large architecture profile, login intent, client audience when relevant, testing depth, and optional operational tooling. Medium is shown first and is the default. CLI modules do not contain stack dependency tables.
+## CLI and validation
 
-`generateProject()` in `src/engine/create-project.js` validates the same answers again because it is also an exported programmatic API. A caller cannot bypass destination-name, Java-package, or testing-profile validation by skipping the CLI.
+- `index.js` starts the CLI.
+- `src/cli/main.js` coordinates the command.
+- `src/cli/arguments.js` parses and validates flags.
+- `src/cli/questions.js` defines the interview.
+- `src/cli/navigation.js` handles Back behavior.
+- `src/cli/display.js` owns terminal output.
+- `src/cli/system-check.js` checks runtime support and provides `doctor`.
 
-### Catalog and resolution
+`generateProject()` in `src/engine/create-project.js` validates answers again because it is also an exported programmatic API. A caller cannot skip destination, Java package, or testing checks by bypassing the CLI.
 
-`src/engine/load-library.js` walks `library/**/definition.json` and merges manifests into a catalog index. `src/engine/tested-versions.js` validates `library/tested-versions.json` and resolves every package name to an exact version for the selected profile. `src/engine/resolve-project.js` merges selected capabilities into one resolved stack descriptor. No versions live in definitions or scaffold code.
+## Catalog and stack resolution
 
-Stack-specific behavior crosses into core orchestration through the contract in `src/stacks/rules.js` (`defineStackAdapter`). Every frontend, backend, or data adapter has a stable identity, declares compatible adapters and supported application/authentication/architecture models, and is added to the explicit registry in `src/stacks/available-stacks.js`. Registration is deliberate and explicit — adapters are never discovered by scanning directories; adding a file does not silently activate a stack.
+`src/engine/load-library.js` walks `library/**/definition.json` and builds a catalog. `src/engine/tested-versions.js` validates `library/tested-versions.json` and resolves package names to exact versions. `src/engine/resolve-project.js` merges the selected capabilities into one resolved stack description.
 
-Adapters may contribute via `CONTRIBUTION_HOOKS`:
+No versions live in definitions or scaffold code.
 
-- `prompts` in a core-defined prompt slot;
+Every adapter uses `defineStackAdapter` from `src/stacks/rules.js`. An adapter has a stable identity, declares compatible adapters and supported application, authentication, and architecture models, and is added to the explicit registry in `src/stacks/available-stacks.js`. Adapters are never discovered by scanning folders; adding a file does not activate a stack.
+
+Adapters may contribute through these hooks:
+
+- `prompts` for a defined prompt slot;
 - `authentication` models;
-- `files` via `create-files.js` (`(answers, context) -> FileMap`);
-- `environment` declarations (semantic names like `API_URL`);
+- `files` from `create-files.js`, as `(answers, context) -> FileMap`;
+- `environment` names such as `API_URL`;
 - `install` steps;
 - `docker` and `ci` fragments;
 - `verification` cases.
 
-Example:
-
 ```js
 // src/stacks/frontends/nextjs/index.js
 import { defineStackAdapter } from '../../rules.js'
+
 export const nextjsAdapter = defineStackAdapter({
-  id: 'nextjs', kind: 'frontend', label: 'Next.js',
-  compatibleWith: { backend: ['none','postgres','supabase','springboot','laravel'] },
-  capabilities: { applicationShapes: ['fullstack','separate'], architectureProfiles: ['small','medium','large'], authenticationModels: ['public','undecided','supabase','session','oidc','sanctum-spa','laravel-oidc'] },
+  id: 'nextjs',
+  kind: 'frontend',
+  label: 'Next.js',
+  compatibleWith: {
+    backend: ['none', 'postgres', 'supabase', 'springboot', 'laravel', 'fastapi'],
+  },
+  capabilities: {
+    applicationShapes: ['fullstack', 'separate'],
+    architectureProfiles: ['small', 'medium', 'large'],
+    authenticationModels: ['public', 'undecided', 'supabase', 'session', 'oidc', 'sanctum-spa', 'laravel-oidc'],
+  },
   contributes: {
-    environment: ({ backend }) => backend.id === 'none' ? [] : ['API_URL'],
+    environment: ({ backend }) => (backend.id === 'none' ? [] : ['API_URL']),
     install: () => [{ cwd: '.', command: 'npm', args: ['install'] }],
     docker: () => [{ template: 'nextjs', developmentPath: 'Dockerfile.dev', productionPath: 'Dockerfile' }],
     ci: () => [{ template: 'nextjs', path: '.github/workflows/ci-frontend.yml' }],
-  }
+  },
 })
 ```
 
-- **Next.js** owns route-oriented Small; feature services/actions/queries and owned repositories or remote API clients in Medium; public feature APIs and enforced boundaries in Large — all in `src/stacks/frontends/nextjs/create-files.js`.
-- **React + Vite** owns thin browser features in Small, feature modules in Medium, and public feature APIs plus boundary checks in Large — in `src/stacks/frontends/react-vite/create-files.js`.
-- **React Native** owns Expo shell, mobile architecture profiles, local install and CI contributions in `src/stacks/frontends/react-native/create-files.js`. It deliberately contributes no frontend Docker workflow.
-- **Spring Boot** owns Maven launcher, application and security configuration, package-by-feature variants, migrations, tests, and runtime Docker/CI in `src/stacks/backends/springboot/create-files.js`.
-- **Laravel** owns composer definition, application files, authentication models, and Blade/Livewire/Inertia React UI variants in `src/stacks/backends/laravel/` — `create-files.js` + `composer.js` + `architecture.js` + `auth/{session,sanctum,oidc,public}.js` + `ui/{blade,livewire,inertia-react,shared}.js`. Names `auth/` and `ui/` are kept (not `login/`/`user-interface`) for conciseness; `create-files.js` is used everywhere for consistency with `create-project.js`.
-- **Supabase** owns framework-specific clients, native token lifecycle, local project config, migrations, RLS policies, and verification in `src/stacks/backends/supabase/` (`create-files.js` + `native.js`).
-- **PostgreSQL + Prisma** owns schema, client initialization, migration commands, database environment, Docker contribution in `src/stacks/backends/postgres/create-files.js`.
-- **no-backend** explicitly owns frontend-only compatibility and confirms no server files, install steps, Docker services, credentials, or pretend authentication are contributed.
+## Stack ownership
 
-Core code owns prompt order, compatibility-profile resolution, atomic writes, process execution, and final composition. An adapter receives a read-only stack context (`createStackContext`) and returns contributions; it cannot write arbitrary paths or install global tools. Adapter definitions do not accept dependency tables or version fields. Exact versions remain exclusively owned by `library/tested-versions.json`.
+- **Next.js** owns its route-oriented Small layout, feature services/actions/queries and remote clients in Medium, and public feature APIs with enforced boundaries in Large.
+- **React + Vite** owns thin browser features in Small, feature modules in Medium, and public feature APIs plus boundary checks in Large.
+- **React Native** owns the Expo shell, mobile architecture profiles, local install, and CI. It deliberately has no frontend Docker workflow.
+- **Spring Boot** owns the Maven launcher, application and security configuration, package-by-feature variants, migrations, tests, and runtime Docker/CI.
+- **Laravel** owns Composer files, application files, authentication models, and Blade/Livewire/Inertia React variants under `create-files.js`, `composer.js`, `architecture.js`, `auth/`, and `ui/`.
+- **Supabase** owns framework-specific clients, native token lifecycle, local project configuration, migrations, Row Level Security policies, and verification.
+- **PostgreSQL + Prisma** owns schema, client setup, migration commands, database environment, and Docker contributions.
+- **No backend** explicitly owns frontend-only compatibility and adds no server files, credentials, Docker services, or pretend authentication.
 
-Manifests declare:
+Core code owns prompt order, compatibility resolution, safe writes, process execution, and final composition. An adapter receives a read-only stack context and returns contributions. It cannot write arbitrary paths or install global tools. Adapters do not accept dependency tables or version fields.
 
-- identity and compatibility (`id`, `kind`, `appliesTo`);
-- dependency names and scripts (never dependency versions);
-- semantic environment names and which ones are client-visible;
-- supported architecture profiles, conditional playbooks, and optional templates;
-- constraints shown to the agent;
-- concerns and their playbook sections.
+Manifests declare identity and compatibility, dependency names and scripts, semantic environment names, supported architecture profiles, conditional playbooks, optional templates, constraints, and concerns. Client environment names are semantic in definitions and receive one framework prefix during resolution (`NEXT_PUBLIC_`, `VITE_`, or `EXPO_PUBLIC_`). A public prefix always means the value is shipped to the browser.
 
-Client environment variables are semantic in definitions (`API_URL`) and receive exactly one framework prefix during resolution (`NEXT_PUBLIC_API_URL`, `VITE_API_URL`, or `EXPO_PUBLIC_API_URL`). Public prefixes always mean the value is shipped to the client.
+## Progressive project structure
 
-### Runnable scaffold (stack-owned vertical)
+Small, Medium, and Large are growing versions of one framework-native structure, not three unrelated layouts.
 
-Each `src/stacks/{frontends,backends}/<id>/create-files.js` is a pure function `(answers, stack, shared) -> FileMap` that owns its minimum executable vertical slice. `shared/` contains helpers only when at least two stacks genuinely share behavior—not forced sharing. Core composes stack adapters through their contribution hooks. This intentionally generates a small working example. Domain-specific features are added after product context is known; the generator does not invent business entities.
+- **Small** contains framework entry points and the fewest useful files.
+- **Medium** groups code by feature and adds a layer only when it is used.
+- **Large** adds explicit public boundaries and automated checks.
 
-### Progressive generated architecture
+A playbook may show a complete Large reference tree so people and agents can see available destinations. The generator creates only folders that contain working code. Generated `docs/architecture/overview.md` describes the files the user actually received and stays separate from a playbook's reference tree.
 
-Small, Medium, and Large are progressive forms of one framework-native architecture, not three
-unrelated layouts. A stack playbook may show a complete Large reference tree so users and agents
-can see the available destinations, but the generator creates only directories containing working
-code. Medium establishes feature ownership and dependency direction without demanding every
-possible layer; Large adds explicit public boundaries and automated enforcement rather than empty
-folders or synonymous abstractions.
+An agent may recommend removing an empty, obsolete, or misleading folder, but must explain the change, the current and future owner, and how to recreate the folder before asking for approval.
 
-Generated `docs/architecture/overview.md` is derived from the files the user actually received.
-It must remain distinct from a playbook's reference tree. When an agent finds an empty, obsolete,
-or misleading architecture folder, it may recommend cleanup but must explain the change, the
-current and future ownership location, and the recreation path before asking the user for approval.
-It must not silently remove or reorganize user-created structure.
+## Safe writes and installation
 
-### Repository and operational files
+`src/engine/create-project.js` coordinates writes and refuses to merge into a non-empty destination. It adds documentation, selected playbooks, CI, Docker, Makefile, environment examples, and repository conventions around the working foundation.
 
-`src/engine/create-project.js` coordinates writes and refuses to merge into a non-empty destination. It adds documentation, selected playbooks, CI, Docker, Makefile, environment examples, and repository conventions around the runnable foundation.
+`src/engine/write-files.js` validates destinations, writes to a staging area, removes failed staging trees, and moves completed trees into place. `src/engine/render-templates.js` combines rendering with that safe write boundary. `src/engine/install-dependencies.js` is the only engine process runner and stops at the first failed package-manager step.
 
-Engine infrastructure is separated from generated-file decisions. `src/engine/write-files.js` validates destinations, stages writes, removes failed staging trees, and publishes completed trees atomically. `src/engine/render-templates.js` combines rendering with that safe write boundary (`writeRenderedFile` + `render`/`readTemplate`/`buildVars`). `src/engine/install-dependencies.js` is the only engine process runner and stops at the first failed package-manager step. `src/engine/tested-versions.js` and `src/engine/load-library.js` expose version resolution and library loading separately. `src/` is the sole implementation and compatibility shims are not part of the package.
+The first `npm install` creates the lockfile. Generated CI uses `npm ci`, so the lockfile must be committed before CI is enabled. `create-win-project.profile.json` records the compatibility profile, architecture, styling, and authentication choices; after generation, the project owns its upgrade lifecycle.
 
-The first `npm install` creates the lockfile. Generated CI uses `npm ci`, so the lockfile must be committed before CI is enabled. `create-win-project.profile.json` separately records the compatibility profile, architecture profile, styling mode, and authentication intent/model/audience; after generation, that project owns its own upgrade lifecycle.
+## Compatibility profiles
 
-### Compatibility profile lifecycle
+Exactly one profile is `current` and one is `previous`. The current profile is the default.
 
-Exactly one profile is `current` and one is `previous`. The current profile is the default. A profile owns exact npm, Spring Boot, runtime, and container versions; definitions and scaffold code may only request names or capabilities. Promotion copies the candidate into a new dated profile, marks the former current profile previous, and happens only after the generated-project matrix passes. Major changes also require migration notes. See [Dependency maintenance](dependencies.md).
+A profile owns exact npm, Composer, Python, Spring Boot, runtime, and container versions. Definitions ask for names or capabilities only. Promotion creates a new dated profile, marks the former current profile as previous, and happens only after the generated-project matrix passes. Major changes also need migration notes. See [Dependency updates](dependencies.md).
 
-## Documentation model
+## Documentation ownership
 
 | File | Responsibility |
-|------|----------------|
-| `AGENTS.md` | Small always-on command, workflow, safety, and definition-of-done contract. |
-| `CONTEXT.md` | Product goals, boundaries, decisions, and project-specific facts. |
-| `RULES.md` | Generated concern-to-playbook section router. |
+|---|---|
+| `AGENTS.md` | Short always-on commands, workflow, safety rules, and definition of done. |
+| `CONTEXT.md` | Product goals, boundaries, decisions, and project facts. |
+| `RULES.md` | Generated router from a concern to the right playbook section. |
 | `playbooks/` | Reusable standards, recipes, rationale, and stack guidance. |
-| `docs/` | Documentation for the generator (ARCHITECTURE, CONTRIBUTING, etc.), not generic framework teaching. |
-| `docs/maintainers/contributing.md` | How to add a stack and run checks — the workflow, not the design. |
+| `docs/` | Documentation for the generator. |
+| `docs/maintainers/contributing.md` | How to make a change and run checks. |
 
-Manifest section names are checked against Markdown headings. Numbered headings are normalized for matching, and generated contract tests reject unresolved `RULES.md` entries.
+Manifest section names are checked against Markdown headings. Numbered headings are normalized, and contract tests reject unresolved `RULES.md` entries.
 
-## Testing strategy
+## Tests
 
-The generator itself has three verification levels:
+The generator has three verification levels:
 
-1. unit tests for catalog composition and template rendering;
-2. generated-output contract tests for required files, environment naming, playbook routing, profile-specific boundaries, auth metadata/code, testing profiles, and overwrite safety;
-3. a current-and-previous matrix across every supported stack combination, all three architecture profiles, and every applicable authentication model. It installs and runs lint, typecheck, tests, builds, Expo compatibility checks/web export, Spring MVC/security/Modulith tests and Maven packaging, Compose validation, and current-profile container builds.
+1. Unit tests for catalog composition and template rendering.
+2. Generated-output contract tests for required files, environment naming, playbook routing, profile boundaries, authentication metadata and code, testing profiles, and overwrite safety.
+3. A current-and-previous matrix across supported stack combinations, all three architecture profiles, and applicable authentication models. It installs and runs lint, typecheck, tests, builds, Expo checks and web export, Spring MVC/security/Modulith tests and Maven packaging, Compose validation, and current-profile container builds.
 
-Additional architecture guards:
+Architecture guards enforce the source boundaries. Tests mirror production folders under `tests/cli`, `tests/engine`, and `tests/stacks`.
 
-- `tests/architecture-boundaries.test.js` enforces `src/engine` not importing `cli`/`stacks/frontends|backends` and `src/stacks` not importing `cli`/`engine`.
-- `tests/architecture/no-lib-legacy.test.js` bans `src/**` importing `lib/`, legacy wrapper regressions, and a `lib/` directory.
+Do not advertise a capability only because a playbook mentions it. A generated capability needs executable configuration and contract coverage.
 
-Tests mirror the production folders: `tests/cli`, `tests/engine`, `tests/stacks/frontends`, `tests/stacks/backends`.
+## Adding a stack
 
-Canonical Markdown code examples should progressively move into extracted fixtures so examples compile against the versions they teach.
+The full checklist is in [Contributing](contributing.md). The short version:
 
-## Extension workflow
-
-When adding a stack or capability (see `docs/maintainers/contributing.md` for the full checklist):
-
-1. Add its `library/**/definition.json` (names only, no versions), playbooks, and `library/tested-versions.json` entry remains version-free.
-2. Create one new `src/stacks/<frontends|backends>/<id>/` directory with `index.js` (`defineStackAdapter`), `create-files.js`, `dependencies.js`/`environment.js` where needed, and `auth/`+`ui/` subfolders for Laravel-style stacks.
-3. Register it once in `src/stacks/available-stacks.js` (explicit array — no scanning).
-4. Add focused contract tests in `tests/stacks/<id>/` and add the stack's cases to `checks/check-compatibility.js`.
-5. Run `npm test`, `node checks/check-library.js`, and `npm run verify:generated -- --profile=<id> --case=<id>-<backend> --architecture=medium` for every supported arch/auth combo; run `npm run matrix:smoke` before `dev` and `matrix:full` before `main`.
-6. Update this architecture document only if ownership or the generation pipeline changed.
-
-Do not advertise a capability solely because a playbook mentions it. A generated capability must have executable configuration and contract coverage.
+1. Add its `library/**/definition.json` with names only, its playbooks, and any tested-version entries.
+2. Add one `src/stacks/<frontends|backends>/<id>/` folder with `index.js`, `create-files.js`, and optional dependency, environment, `auth/`, or `ui/` files.
+3. Register it once in `src/stacks/available-stacks.js`.
+4. Add focused contract tests and compatibility cases.
+5. Run repository tests, content validation, generated-project verification, smoke before `dev`, and full matrix before `main`.
 
 Adding a stack must not require editing the engine or unrelated stacks.

@@ -1,48 +1,44 @@
-# CI and Branch Protection
+# CI and releases
 
-`dev` is the integration branch and `main` is the protected release-ready branch. Use merge
-commits for feature branches so contribution history remains visible.
+`dev` is the integration branch. `main` is the protected, release-ready branch. Feature branches merge into `dev`, and `dev` merges into `main` at a release boundary.
+
+Use merge commits so contribution history stays visible. Protect both branches: require pull requests, resolve conversations, reject force pushes and deletions, and require branches to be current before merging. Restrict direct pushes to `main`.
 
 ## Required checks
 
 | Pull request | Required checks | Coverage |
 |---|---|---|
-| feature → `dev` | `quality`, `compatibility-gate` | Repository tests plus 10 current-profile smoke projects |
-| `dev` → `main` | `quality`, `compatibility-gate` | Every current/previous metadata contract plus representative native and container lanes on the current profile |
+| Feature → `dev` | `quality`, `compatibility-gate` | Repository tests plus 10 current-profile smoke projects |
+| `dev` → `main` | `quality`, `compatibility-gate` | Every current and previous metadata contract plus representative native and container lanes on the current profile |
 
-Configure both branches to require pull requests, resolve conversations, reject force pushes and
-deletions, and require branches to be current before merging. Restrict direct pushes to `main`.
-Do not require individual matrix job names; require the stable `compatibility-gate` aggregator.
-
-Required workflows intentionally have no path filters. A skipped workflow cannot report its check,
-which can leave a required pull request waiting forever or accidentally encourage bypasses.
+Require the stable `compatibility-gate` check, not individual matrix job names. Required workflows intentionally have no path filters. A skipped workflow cannot report its check, which can leave a pull request waiting forever or encourage a bypass.
 
 ## Manual verification
 
-`Generated compatibility` can be started with `workflow_dispatch`. Choose `full` before changing a
-compatibility default or investigating a release candidate; choose `smoke` for a quick diagnostic.
-The pull-request base branch still determines automatic scope: `dev` gets smoke, `main` gets full.
+`Generated compatibility` can be started with `workflow_dispatch`.
 
-The quality suite runs once per revision. The full matrix generates every supported combination
-and checks its metadata contract. Representative risk-bearing lanes on the current profile
-additionally install and run native tooling; retained previous profiles are verified through the
-metadata contract only, so upstream patch drift in their pinned runtimes cannot fail the release
-gate. One current-profile lane per container family builds images. This avoids repeating
-the same expensive installation or image build across hundreds of structurally equivalent cases.
+- Choose `full` before changing a compatibility default or investigating a release candidate.
+- Choose `smoke` for a quick diagnostic.
+- Automatic pull requests use smoke for `dev` and full for `main`.
 
-## Definition of done for generated behavior
+The quality suite runs once per revision. The full matrix generates every supported combination and checks its metadata contract. Representative current-profile lanes install and run native tools. Retained previous profiles are checked through metadata only, so upstream patch drift in pinned runtimes cannot fail the release gate. One current-profile lane per container family builds images.
 
-Repository unit tests are necessary but are not sufficient evidence for a generator change. For
-each affected stack shape, verification must generate a project in a temporary directory and use
-that project's native tools to exercise the behavior users receive:
+## Definition of done
+
+Repository unit tests are necessary but not sufficient. For each affected stack shape, verification must generate a project in a temporary folder and exercise the result with its native tools:
 
 1. Install the exact profile dependencies without weakening install-script controls.
 2. Run the generated formatter, linter, type checker, and tests.
-3. Apply migrations to the declared database, then check for migration drift.
-4. Build the application and validate Compose; build containers for full verification.
-5. Exercise each affected root layout, architecture profile, and authentication model.
+3. Apply migrations to the declared database and check for drift.
+4. Build the application, validate Compose, and build containers for full verification.
+5. Exercise each affected root layout, architecture size, and authentication model.
 
-A warning may be reported separately, but a failed native command is a failed implementation.
-Do not approve a PR based only on generated file presence, string assertions, fixture hashes, or
-the agent's completion statement. The stable `compatibility-gate` is the executable acceptance
-boundary.
+A warning may be reported separately, but a failed native command is a failed implementation. Do not approve a pull request based only on file presence, string assertions, fixture hashes, or an agent's completion statement. `compatibility-gate` is the acceptance boundary.
+
+## Releasing
+
+A release moves `dev` into `main`, then publishes from a GitHub release. The publish workflow requires the package version and a successful `compatibility-gate` check on the release commit.
+
+The full release checklist, manual fallback, and verification commands are in [Development commands](commands.md#release-checklist).
+
+Next: [Dependency updates](dependencies.md).
