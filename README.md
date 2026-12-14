@@ -1,10 +1,10 @@
 <div align="center">
   <img src="./public/logo.svg" alt="W1N Project logo" width="160">
   <h1>W1N PROJECT</h1>
-  <p>Generate a stack-specific architecture scaffold or a runnable web, mobile, or backend project.</p>
+  <p>Generate a project scaffold or a runnable web, mobile, or backend application.</p>
 </div>
 
-> **Just answer what tech stack you want.** create-win-project turns your answers into a runnable, tested, agent-ready foundation.
+> **Answer a few questions about your stack.** create-win-project turns them into a tested starting point for your project.
 
 ## Start
 
@@ -12,9 +12,12 @@
 npx create-win-project@latest
 ```
 
-Choose an Architecture Scaffold for a Medium planning structure, or a Full Project for a runnable application. The interview asks only the questions that apply to the selected stack and mode. Existing non-empty destinations are never overwritten.
+Choose what you want to create:
 
-Read [Getting started](./docs/getting-started.md) for the interview flow and [Understanding a generated project](./docs/generated-project.md) for the resulting files.
+- **Planning folders only** gives you the selected stack's Medium folder layout, `.gitkeep` files, and a short `ARCHITECTURE.md`. It does not create application code.
+- **Runnable project** gives you an application you can install and start, plus the tests, tools, documentation, and agent guidance you select.
+
+The interview only asks questions that apply to your choices. The generator never overwrites an existing non-empty folder.
 
 ## Supported stacks
 
@@ -26,26 +29,48 @@ Read [Getting started](./docs/getting-started.md) for the interview flow and [Un
 | Laravel UI | Blade, Livewire, or Inertia React with Laravel |
 | API only | Spring Boot, Laravel, or FastAPI |
 
-See [Stacks and capabilities](./docs/capabilities.md) for supported combinations and conditional features.
+See [Choose a stack](./docs/capabilities.md) for supported combinations and optional features.
 
 ## Documentation
 
-- [Documentation map](./docs/README.md)
+Start with the [documentation map](./docs/README.md).
+
+**Use the generator**
+
 - [Getting started](./docs/getting-started.md)
-- [Understanding a generated project](./docs/generated-project.md)
-- [Production contract](./docs/production-contract.md)
-- [Compatibility and upgrades](./docs/compatibility.md)
+- [Choose a stack](./docs/capabilities.md)
+- [What gets generated](./docs/generated-project.md)
+
+**Understand the result**
+
+- [Production readiness](./docs/production-contract.md)
+- [Versions and upgrades](./docs/compatibility.md)
+
+**Maintain the generator**
+
+- [Contributing](./docs/maintainers/contributing.md)
+- [Development commands](./docs/maintainers/commands.md)
 
 ## Development
+
+With Node.js 22.14+ (tested on Node 24):
 
 ```bash
 git clone https://github.com/itsw1n/create-win-project
 cd create-win-project
 npm ci
 npm test
+npm start
 ```
 
-See the [maintainer documentation](./docs/maintainers/contributing.md) before changing manifests, generated behavior, compatibility profiles, or CI.
+Or use the container workflow:
+
+```bash
+docker compose build
+docker compose run --rm app
+```
+
+Read the [contributor guide](./docs/maintainers/contributing.md) before changing generated behavior, compatibility profiles, or CI.
 
 ## License
 
